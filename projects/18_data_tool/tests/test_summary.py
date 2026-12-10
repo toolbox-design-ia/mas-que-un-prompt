@@ -1,0 +1,112 @@
+"""Tests for summary.py without network: the API client is a test double."""
+import importlib
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import anthropic
+import pytest
+from anthropic.types import Message, TextBlock, Usage
+
+from csv_report.report import main, totals_by_category
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+EXPENSES = PROJECT_DIR / "tests" / "data" / "expenses.csv"
+SUMMARY_TEXT = "En marzo, Equipo suma 1.100,00 y Transporte 32,40."
+
+
+def make_message(text, stop_reason="end_turn"):
+    return Message(id="msg_test", type="message", role="assistant", model="test-model",
+                   content=[TextBlock(type="text", text=text)],
+                   stop_reason=stop_reason, stop_sequence=None,
+                   usage=Usage(input_tokens=120, output_tokens=30))
+
+
+class FakeMessages:
+    def __init__(self, answer):
+        self.answer = answer
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+class FakeClient:
+    """Stands in for anthropic.Anthropic: same messages.create() call."""
+
+    def __init__(self, answer):
+        self.messages = FakeMessages(answer)
+
+
+@pytest.fixture
+def summary(monkeypatch, tmp_path):
+    # Test configuration, never the developer's .env; logs go to tmp_path
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("MODEL_ID", "test-model")
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: False)
+    monkeypatch.chdir(tmp_path)
+    for name in ("csv_report.summary", "csv_report.config"):
+        sys.modules.pop(name, None)
+    module = importlib.import_module("csv_report.summary")
+    yield module
+    for name in ("csv_report.summary", "csv_report.config"):
+        sys.modules.pop(name, None)
+
+
+def test_request_summary_sends_the_totals_to_the_configured_model(summary):
+    client = FakeClient(make_message(SUMMARY_TEXT))
+    text = summary.request_summary(totals_by_category(EXPENSES), client=client)
+    assert text == SUMMARY_TEXT
+    call = client.messages.calls[0]
+    assert call["model"] == "test-model"
+    prompt = call["messages"][0]["content"]
+    assert "Equipo        1.100,00" in prompt
+    assert "Total         1.132,40" in prompt
+
+
+def test_main_prints_totals_then_summary(summary, monkeypatch, capsys):
+    created = {}
+
+    def fake_anthropic(api_key):
+        created["api_key"] = api_key
+        return FakeClient(make_message(SUMMARY_TEXT))
+
+    monkeypatch.setattr(summary.anthropic, "Anthropic", fake_anthropic)
+    assert main([str(EXPENSES), "--summary"]) == 0
+    assert created["api_key"] == "test-key"
+    assert capsys.readouterr().out.splitlines() == [
+        "Equipo        1.100,00", "Transporte       32,40", "Total         1.132,40",
+        "", SUMMARY_TEXT]
+
+
+def test_api_error_is_reported_in_one_line(summary, monkeypatch, capsys):
+    # The request object is not used by the code under test
+    error = anthropic.APIConnectionError(request=None)
+    monkeypatch.setattr(summary.anthropic, "Anthropic",
+                        lambda api_key: FakeClient(error))
+    assert main([str(EXPENSES), "--summary"]) == 1
+    assert capsys.readouterr().err.startswith("Error: summary request failed:")
+
+
+def test_empty_answer_is_an_error(summary):
+    with pytest.raises(summary.SummaryError):
+        summary.request_summary(totals_by_category(EXPENSES),
+                                client=FakeClient(make_message("  ")))
+
+
+def test_summary_without_env_stops_with_key_error(tmp_path):
+    # The traceback of chapter 8: it appears when the summary is requested
+    shutil.copytree(PROJECT_DIR / "csv_report", tmp_path / "csv_report")
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("ANTHROPIC_API_KEY", "MODEL_ID", "LOG_LEVEL", "PYTHONPATH")}
+    result = subprocess.run(
+        [sys.executable, "-m", "csv_report", str(EXPENSES), "--summary"],
+        cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 1
+    assert result.stdout.startswith("Equipo        1.100,00\n")
+    assert result.stderr.rstrip().endswith("KeyError: 'ANTHROPIC_API_KEY'")
