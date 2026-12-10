@@ -104,3 +104,13 @@ def test_missing_source_folder(setup, capsys, tmp_path):
     assert main(["--source", str(missing), "--rules", str(rules_file),
                  "--log", str(log)]) == 1
     assert "source folder not found" in capsys.readouterr().err
+
+
+def test_default_rules_are_found_from_any_folder(setup, monkeypatch, capsys):
+    # Launched from another folder, it still reads the rules.json next to it
+    source, _, _, _ = setup
+    monkeypatch.chdir(source)
+    assert main(["--source", str(source)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("PLAN (dry run)")
+    assert "Factura_luz.pdf" in out

@@ -15,6 +15,10 @@ from pathlib import Path
 
 logger = logging.getLogger("organize")
 
+# rules.json and organize.log live next to this script, so it works the same
+# whatever folder it is launched from (a terminal, a scheduled task)
+SCRIPT_DIR = Path(__file__).resolve().parent
+
 
 def load_rules(path):
     # Read once at start; the script works with whatever the file says
@@ -67,10 +71,10 @@ def main(argv=None):
         description="File PDFs according to rules.json (dry run by default).")
     parser.add_argument("--source", default="~/Downloads",
                         help="folder with the PDFs (default: ~/Downloads)")
-    parser.add_argument("--rules", default="rules.json",
-                        help="rules file (default: rules.json)")
-    parser.add_argument("--log", default="organize.log",
-                        help="log file (default: organize.log)")
+    parser.add_argument("--rules", default=SCRIPT_DIR / "rules.json",
+                        help="rules file (default: rules.json next to this script)")
+    parser.add_argument("--log", default=SCRIPT_DIR / "organize.log",
+                        help="log file (default: organize.log next to this script)")
     parser.add_argument("--apply", action="store_true",
                         help="move the files (without it, only show the plan)")
     args = parser.parse_args(argv)

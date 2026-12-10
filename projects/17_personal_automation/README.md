@@ -7,7 +7,7 @@ date; `{original}` is the original name without extension.
 
 It is a dry run by default: it prints the plan and moves nothing until you add
 `--apply`. It never overwrites an existing file, and it writes every move to
-`organize.log`.
+`organize.log`, next to the script (`--log` changes it).
 
 ## Install
 
@@ -22,8 +22,10 @@ python -m pip install -r requirements.lock
 
 ## Configure
 
-Edit `rules.json`: `base_dir` is the archive folder, and each rule has `match`
-(a regular expression, tested against the lowercase file name), `folder` and,
+Edit `rules.json`. The script looks for it next to itself, not in the current
+folder, so it can be launched from anywhere; `--rules` gives another file.
+`base_dir` is the archive folder, and each rule has `match` (a regular
+expression, tested against the lowercase file name), `folder` and,
 optionally, `rename`. The first rule that matches wins.
 
 ## Run
