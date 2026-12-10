@@ -1,24 +1,14 @@
-# Entorno virtual
-venv/
-.venv/
-env/
-
-# Secretos y configuración local
+# Keys and local configuration
 .env
-.env.local
-secrets.py
-config_local.py
 
-# Archivos de Python compilados
+# Virtual environment and files Python generates
+.venv/
 __pycache__/
-*.pyc
-*.pyo
 
-# Datos grandes o modelos descargados
-*.pkl
-*.h5
-data/raw/
+# Heavy image material
+media/
+renders/
 
-# Sistema operativo
+# Operating system files
 .DS_Store
 Thumbs.db

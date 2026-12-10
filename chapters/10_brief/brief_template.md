@@ -1,25 +1,29 @@
-Nombre del encargo:
+# Encargo: <qué cambia, en pocas palabras>
+
 Fecha:
 
-ALCANCE
-¿Qué hace este sistema?
-¿Qué no hace?
+## Problema y usuario
+Qué problema resuelve, quién usa el resultado, cuándo y cómo.
 
-ENTRADA Y SALIDA
-Datos de entrada (formato, origen):
-Datos de salida (formato, destino):
+## Alcance
+Entra:
+-
+No entra:
+-
 
-CRITERIOS DE ACEPTACIÓN
+## Entradas y salidas
+Entrada: formato, origen y un ejemplo real.
+Salida: formato, destino y el resultado exacto con ese ejemplo.
+
+## Criterios de aceptación
 1.
-2.
-3.
 
-RESTRICCIONES
-Entorno de ejecución:
-Dependencias permitidas:
-Limitaciones conocidas:
+## Restricciones
+- Dependencias:
+- Secretos y configuración:
+- Dónde puedes escribir:
 
-PIEZAS
-Funcionalidad 1:
-Funcionalidad 2:
-...
+## Antes de escribir código
+Propón un plan: qué archivos vas a crear o cambiar, cómo cumplirás
+cada criterio y qué no queda claro en este encargo. Al terminar,
+muéstrame las órdenes que has ejecutado para comprobarlo y su salida.
