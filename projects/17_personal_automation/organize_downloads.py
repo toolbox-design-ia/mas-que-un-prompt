@@ -1,68 +1,120 @@
-"""Project from chapter 15: organize PDFs by rules kept as data.
+"""Chapter 17 project: file PDFs into folders by rules kept as data.
 
-The rule lives in rules.json, not in the code (chapter 15: "la regla como
-dato, no como codigo"). Dry-run by default: nothing moves without --apply.
+The rules live in rules.json, not in the code: changing where a file goes
+means editing the JSON. Dry run by default: nothing moves without --apply,
+and an existing file is never overwritten.
 """
 import argparse
 import json
 import logging
 import re
 import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 
-logging.basicConfig(filename="organize.log", level=logging.INFO,
-                    format="%(asctime)s %(message)s")
+logger = logging.getLogger("organize")
 
 
-def load_rules(path: Path) -> dict:
-    # The script reads the rules file at start and operates on what it finds
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_rules(path):
+    # Read once at start; the script works with whatever the file says
+    rules = json.loads(Path(path).read_text(encoding="utf-8"))
+    if "base_dir" not in rules or not isinstance(rules.get("rules"), list):
+        raise ValueError(f"{path} needs 'base_dir' and a list of 'rules'")
+    return rules
 
 
-def target_for(pdf: Path, rules: dict) -> Path | None:
+def target_for(pdf, rules):
+    # First matching rule wins; None means no rule applies
     name = pdf.name.lower()
     for rule in rules["rules"]:
         if re.search(rule["match"], name):
             date = datetime.fromtimestamp(pdf.stat().st_mtime)
             folder = rule["folder"].replace("{year}", str(date.year))
-            new_name = rule.get("rename", pdf.name).replace(
-                "{date}", date.strftime("%Y-%m-%d")).replace(
-                "{original}", pdf.stem)
+            new_name = (rule.get("rename", pdf.name)
+                        .replace("{date}", date.strftime("%Y-%m-%d"))
+                        .replace("{original}", pdf.stem))
             return Path(rules["base_dir"]).expanduser() / folder / new_name
     return None
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Organiza PDFs segun rules.json (dry-run por defecto)")
-    parser.add_argument("--source", default="~/Downloads")
-    parser.add_argument("--rules", default="rules.json")
-    parser.add_argument("--apply", action="store_true",
-                        help="aplica los movimientos (sin esto, solo propone)")
-    args = parser.parse_args()
-
-    rules = load_rules(Path(args.rules))
-    source = Path(args.source).expanduser()
+def plan_moves(source, rules):
     moves = []
-    for pdf in sorted(source.glob("*.pdf")):
+    for pdf in sorted(Path(source).expanduser().glob("*.pdf")):
         target = target_for(pdf, rules)
-        if target:
+        if target is not None:
             moves.append((pdf, target))
-    if not moves:
-        print("Nada que organizar segun las reglas actuales.")
-        return 0
-    mode = "APLICANDO" if args.apply else "PROPUESTA (dry-run)"
-    print(f"{mode} — {len(moves)} archivos:\n")
+    return moves
+
+
+def apply_moves(moves):
+    moved, skipped = [], []
     for src, dst in moves:
-        print(f"  {src.name}\n    -> {dst}")
-        if args.apply:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-            logging.info("moved %s -> %s", src, dst)
+        if dst.exists():
+            # Never overwrite: the user decides what to do with duplicates
+            logger.warning("skipped %s: %s already exists", src, dst)
+            skipped.append((src, dst))
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dst))
+        logger.info("moved %s -> %s", src, dst)
+        moved.append((src, dst))
+    return moved, skipped
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="File PDFs according to rules.json (dry run by default).")
+    parser.add_argument("--source", default="~/Downloads",
+                        help="folder with the PDFs (default: ~/Downloads)")
+    parser.add_argument("--rules", default="rules.json",
+                        help="rules file (default: rules.json)")
+    parser.add_argument("--log", default="organize.log",
+                        help="log file (default: organize.log)")
+    parser.add_argument("--apply", action="store_true",
+                        help="move the files (without it, only show the plan)")
+    args = parser.parse_args(argv)
+
+    try:
+        rules = load_rules(args.rules)
+    except FileNotFoundError:
+        print(f"Error: rules file not found: {args.rules}", file=sys.stderr)
+        return 1
+    except (json.JSONDecodeError, ValueError) as error:
+        print(f"Error: invalid rules file: {error}", file=sys.stderr)
+        return 1
+    source = Path(args.source).expanduser()
+    if not source.is_dir():
+        print(f"Error: source folder not found: {source}", file=sys.stderr)
+        return 1
+
+    moves = plan_moves(source, rules)
+    if not moves:
+        print("Nothing to organize with the current rules.")
+        return 0
+
     if not args.apply:
-        print("\nNo se ha movido nada. Revisa la propuesta y ejecuta con "
-              "--apply.")
+        print(f"PLAN (dry run), files to move: {len(moves)}\n")
+        for src, dst in moves:
+            print(f"  {src.name}\n    -> {dst}")
+        print("\nNothing has been moved. Check the plan and run again with --apply.")
+        return 0
+
+    # Permanent record of what moved, written only when something can move
+    handler = logging.FileHandler(args.log, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        moved, skipped = apply_moves(moves)
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+    for src, dst in moved:
+        print(f"  moved {src.name}\n    -> {dst}")
+    for src, dst in skipped:
+        print(f"  skipped {src.name}: {dst} already exists")
+    print(f"\n{len(moved)} moved, {len(skipped)} skipped. Log: {args.log}")
     return 0
 
 

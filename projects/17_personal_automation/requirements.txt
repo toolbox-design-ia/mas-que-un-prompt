@@ -1,0 +1,2 @@
+# The script only uses the standard library; pytest runs the tests
+pytest>=9.2,<10

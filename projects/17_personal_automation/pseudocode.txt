@@ -1,0 +1,11 @@
+1. Read the rules file (base folder and list of rules)
+2. List the PDF files in the source folder
+3. For each file, find the first rule whose pattern matches its name
+   a. If no rule matches, leave the file where it is
+   b. If one matches, build the target folder and name from the rule,
+      using the file's modification date for {year} and {date}
+4. Without --apply, print the plan and stop: nothing moves
+5. With --apply, for each planned move:
+   a. If the target already exists, skip the file and log it
+   b. Otherwise create the target folder if needed and move the file
+6. Report how many files moved and how many were skipped
