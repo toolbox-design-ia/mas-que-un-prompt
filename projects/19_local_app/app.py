@@ -1,56 +1,88 @@
-"""Project from chapter 17: a local web application in two layers.
+"""Chapter 19 project: a local notes app in two layers.
 
-Layer 1 (logic.py): what the app does. Layer 2 (this file): the web
-interface. Persistence in SQLite: what the server remembers between
-requests. Errors that inform instead of a bare 500.
+notes.py keeps the notes; this file is the web layer: the JSON API that
+the page in templates/ and static/ calls with fetch(). Errors inform:
+400 when the request is wrong, 404 when the note does not exist, and 500
+only when the server fails, with the details in the log.
 """
-from flask import Flask, jsonify, render_template_string, request
+import logging
+import os
 
-import logic
+from dotenv import load_dotenv
+from flask import Flask, render_template, request
 
-app = Flask(__name__)
-logic.init_db()
-
-PAGE = """<!doctype html><meta charset="utf-8">
-<title>Registro de horas</title>
-<style>body{font-family:sans-serif;max-width:640px;margin:2rem auto}
-input,button{padding:.4rem}table{border-collapse:collapse;margin-top:1rem}
-td,th{border:1px solid #ccc;padding:.3rem .6rem}</style>
-<h1>Registro de horas</h1>
-<form method="post" action="/add">
-  <input name="project" placeholder="proyecto" required>
-  <input name="hours" type="number" step="0.25" min="0.25"
-         placeholder="horas" required>
-  <button>Registrar</button>
-</form>
-{% if error %}<p style="color:#a00">{{ error }}</p>{% endif %}
-<table><tr><th>Proyecto</th><th>Horas</th></tr>
-{% for project, total in rows %}
-<tr><td>{{ project }}</td><td>{{ total }}</td></tr>
-{% endfor %}</table>"""
+from notes import MAX_TEXT_LENGTH, NoteStore, NotFound
 
 
-@app.get("/")
-def index():
-    return render_template_string(PAGE, rows=logic.totals(), error=None)
+def validate_text(data):
+    # Returns (text, None) or (None, error message for the user)
+    if not isinstance(data, dict):
+        return None, 'Send a JSON object like {"text": "..."}.'
+    text = data.get("text")
+    if not isinstance(text, str):
+        return None, 'The field "text" is required and must be text.'
+    text = text.strip()
+    if not text:
+        return None, "The note cannot be empty."
+    if len(text) > MAX_TEXT_LENGTH:
+        return None, f"The note cannot be longer than {MAX_TEXT_LENGTH} characters."
+    return text, None
 
 
-@app.post("/add")
-def add():
-    try:
-        logic.add_entry(request.form["project"], request.form["hours"])
-    except ValueError as exc:
-        # Errors that inform: the message says what to fix (chapter 17)
-        return render_template_string(PAGE, rows=logic.totals(),
-                                      error=str(exc)), 400
-    return index()
+def create_app(notes_file=None):
+    app = Flask(__name__)
+    store = NoteStore(notes_file or os.environ.get("NOTES_FILE", "notes.json"))
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
+
+    @app.get("/api/notes")
+    def list_notes():
+        try:
+            return {"notes": store.list()}
+        except (OSError, ValueError):
+            app.logger.exception("Could not read %s", store.path)
+            return {"error": "The notes could not be read."}, 500
+
+    @app.post("/api/notes")
+    def create_note():
+        # silent=True: invalid JSON gives None (a 400 below), not an exception
+        text, error = validate_text(request.get_json(silent=True))
+        if error:
+            return {"error": error}, 400
+        try:
+            note = store.add(text)
+        except (OSError, ValueError):
+            app.logger.exception("Could not save a note in %s", store.path)
+            return {"error": "The note could not be saved. Try again."}, 500
+        return {"ok": True, "note": note}, 201
+
+    @app.delete("/api/notes/<note_id>")
+    def delete_note(note_id):
+        try:
+            store.delete(note_id)
+        except NotFound:
+            return {"error": f"There is no note with id {note_id}."}, 404
+        except (OSError, ValueError):
+            app.logger.exception("Could not delete a note in %s", store.path)
+            return {"error": "The note could not be deleted. Try again."}, 500
+        return {"ok": True}
+
+    return app
 
 
-@app.get("/api/totals")
-def api_totals():
-    return jsonify(dict(logic.totals()))
+def main():
+    from waitress import serve
+
+    load_dotenv()
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # 127.0.0.1: only this computer can reach the app (Docker sets 0.0.0.0)
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
+    serve(create_app(), host=host, port=port)
 
 
 if __name__ == "__main__":
-    # Local server: only reachable from this machine
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    main()

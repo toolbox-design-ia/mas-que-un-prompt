@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Notes</h1>
+    <form id="note-form">
+      <textarea id="note-text" rows="3" maxlength="2000"
+                placeholder="Write a note"></textarea>
+      <button id="save-button" type="submit">Save</button>
+    </form>
+    <p id="message" role="status"></p>
+    <ul id="notes"></ul>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
