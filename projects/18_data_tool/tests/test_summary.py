@@ -110,3 +110,22 @@ def test_summary_without_env_stops_with_key_error(tmp_path):
     assert result.returncode == 1
     assert result.stdout.startswith("Equipo        1.100,00\n")
     assert result.stderr.rstrip().endswith("KeyError: 'ANTHROPIC_API_KEY'")
+
+
+def test_debug_log_keeps_the_request_out(tmp_path):
+    # With LOG_LEVEL=DEBUG the libraries would write the whole request (the
+    # prompt with the totals); only this program's messages may reach the log
+    shutil.copytree(PROJECT_DIR / "csv_report", tmp_path / "csv_report")
+    script = (
+        "import logging\n"
+        "from csv_report import summary\n"
+        "summary.setup_logging()\n"
+        "for name in ('anthropic._base_client', 'httpx2', 'httpcore2.http11'):\n"
+        "    logging.getLogger(name).debug('Request: Total 1.132,40')\n"
+        "logging.getLogger('csv_report.summary').debug('own debug line')\n")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env.update(ANTHROPIC_API_KEY="test-key", MODEL_ID="test-model", LOG_LEVEL="DEBUG")
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env, check=True)
+    log = (tmp_path / "logs" / "csv_report.log").read_text(encoding="utf-8")
+    assert "own debug line" in log
+    assert "1.132,40" not in log

@@ -21,7 +21,9 @@ python -m pip install -r requirements.lock
 Only the summary needs configuration. Copy `.env.example` as `.env` and write
 your API key in `ANTHROPIC_API_KEY` and the model identifier in `MODEL_ID`
 (chapter 18 explains how to create the key and choose the model).
-`LOG_LEVEL` is optional; the log goes to `logs/csv_report.log`.
+`LOG_LEVEL` is optional; the log goes to `logs/csv_report.log`. It sets the
+level of this program's messages only: the libraries log just warnings and
+errors, so not even `DEBUG` writes the request (the prompt with the totals).
 
 ## Run
 

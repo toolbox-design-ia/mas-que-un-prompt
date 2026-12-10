@@ -30,8 +30,12 @@ class SummaryError(Exception):
 
 def setup_logging():
     LOG_FILE.parent.mkdir(exist_ok=True)
-    logging.basicConfig(filename=LOG_FILE, level=config.LOG_LEVEL,
+    # LOG_LEVEL applies only to this program. The libraries (anthropic, httpx2,
+    # httpcore2) write the whole request, prompt and totals included, at DEBUG,
+    # so they stay at WARNING whatever LOG_LEVEL says.
+    logging.basicConfig(filename=LOG_FILE, level=logging.WARNING,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("csv_report").setLevel(config.LOG_LEVEL)
 
 
 def build_prompt(totals):
