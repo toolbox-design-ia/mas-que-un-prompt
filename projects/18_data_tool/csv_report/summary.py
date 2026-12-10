@@ -11,7 +11,11 @@ import anthropic
 from csv_report import config
 from csv_report.report import format_report
 
-MAX_TOKENS = 500
+# Hard limit on the answer, thinking included: models with thinking always on
+# (claude-opus-5-5, the MODEL_ID of chapter 13) count their thinking tokens
+# inside max_tokens, so 500 could cut the summary or leave it empty.
+# 4096 is the value in Anthropic's Opus 5.5 migration guide (10-12-2026).
+MAX_TOKENS = 4096
 LOG_FILE = Path("logs") / "csv_report.log"
 
 PROMPT = """Write a short summary in Spanish, three or four sentences, of these
