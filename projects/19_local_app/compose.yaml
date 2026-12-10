@@ -1,6 +1,9 @@
 services:
   notes:
     build: .
+    # A small init process as PID 1 passes SIGTERM on to the app, so
+    # `docker compose down` stops it at once instead of waiting 10 s
+    init: true
     ports:
       # Only reachable from this computer; PORT comes from .env (default 8000)
       - "127.0.0.1:${PORT:-8000}:8000"
