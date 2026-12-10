@@ -1,0 +1,4 @@
+# Development: the app's dependencies plus the test tools.
+# The Docker image installs only requirements.lock.
+-r requirements.txt
+pytest>=9.2,<10

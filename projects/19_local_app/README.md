@@ -41,7 +41,11 @@ your computer). The notes live in the `notes-data` volume and survive
 
 ## Tests
 
+The tests need pytest, which stays out of `requirements.lock` and of the
+Docker image. In the virtual environment:
+
 ```bash
+python -m pip install -r requirements-dev.lock
 python -m pytest
 ```
 
