@@ -32,6 +32,8 @@ python -m pip install -r requirements.lock
 python -m pytest
 ```
 
+In `19_local_app`, pytest is not in `requirements.lock`, so that it stays out of the Docker image: install `requirements-dev.lock` there.
+
 The tests do not use the network: a test double replaces the model call in `csv-report`, so no API key is needed.
 
 Short fragments of the book, such as terminal commands, are only printed in the text. This repository holds the files the book refers to and the complete projects.

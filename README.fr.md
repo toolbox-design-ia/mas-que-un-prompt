@@ -32,6 +32,8 @@ python -m pip install -r requirements.lock
 python -m pytest
 ```
 
+Dans `19_local_app`, pytest n'est pas dans `requirements.lock`, pour qu'il reste hors de l'image Docker : installez-y `requirements-dev.lock`.
+
 Les tests n'utilisent pas le réseau : un double de test remplace l'appel au modèle dans `csv-report`, donc aucune clé d'API n'est nécessaire.
 
 Les fragments courts du livre, comme les commandes du terminal, sont seulement imprimés dans le texte. Ce dépôt contient les fichiers que le livre cite et les projets complets.
