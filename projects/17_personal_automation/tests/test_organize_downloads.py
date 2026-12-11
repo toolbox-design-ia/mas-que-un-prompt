@@ -114,3 +114,13 @@ def test_default_rules_are_found_from_any_folder(setup, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert out.startswith("PLAN (dry run)")
     assert "Factura_luz.pdf" in out
+
+
+def test_uppercase_extension_is_a_pdf(setup):
+    source, archive, _, _ = setup
+    path = source / "Factura_agua.PDF"
+    path.write_text("x", encoding="utf-8")
+    os.utime(path, (MARCH_15, MARCH_15))
+    assert run(setup, "--apply") == 0
+    assert (archive / "Facturas/2026/2026-03-15_Factura_agua.pdf").exists()
+    assert not path.exists()

@@ -1,6 +1,7 @@
 # organize-downloads — chapter 17 project
 
-Files the PDFs of a folder (by default `~/Downloads`) into an archive, following
+Files the PDFs of a folder (by default `~/Downloads`; `.pdf` or `.PDF`, not its
+subfolders) into an archive, following
 the rules in `rules.json`: a pattern for the file name, a target folder and,
 optionally, a new name. `{year}` and `{date}` come from the file's modification
 date; `{original}` is the original name without extension.

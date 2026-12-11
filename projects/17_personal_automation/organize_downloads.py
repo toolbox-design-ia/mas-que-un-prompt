@@ -44,7 +44,11 @@ def target_for(pdf, rules):
 
 def plan_moves(source, rules):
     moves = []
-    for pdf in sorted(Path(source).expanduser().glob("*.pdf")):
+    # The extension in any case: glob("*.pdf") would skip Factura.PDF on
+    # macOS and Linux. Subfolders stay out, as before.
+    pdfs = (path for path in Path(source).expanduser().iterdir()
+            if path.suffix.lower() == ".pdf" and path.is_file())
+    for pdf in sorted(pdfs):
         target = target_for(pdf, rules)
         if target is not None:
             moves.append((pdf, target))
