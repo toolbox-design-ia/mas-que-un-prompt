@@ -112,10 +112,19 @@ def test_summary_without_env_stops_with_key_error(tmp_path):
     assert result.stderr.rstrip().endswith("KeyError: 'ANTHROPIC_API_KEY'")
 
 
+def run_and_read_log(tmp_path, script, log_level):
+    # A clean process with the test configuration and a copy of the package,
+    # so logging starts from zero and logs/csv_report.log goes to tmp_path
+    shutil.copytree(PROJECT_DIR / "csv_report", tmp_path / "csv_report")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env.update(ANTHROPIC_API_KEY="test-key", MODEL_ID="test-model", LOG_LEVEL=log_level)
+    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env, check=True)
+    return (tmp_path / "logs" / "csv_report.log").read_text(encoding="utf-8")
+
+
 def test_debug_log_keeps_the_request_out(tmp_path):
     # With LOG_LEVEL=DEBUG the libraries would write the whole request (the
     # prompt with the totals); only this program's messages may reach the log
-    shutil.copytree(PROJECT_DIR / "csv_report", tmp_path / "csv_report")
     script = (
         "import logging\n"
         "from csv_report import summary\n"
@@ -123,10 +132,7 @@ def test_debug_log_keeps_the_request_out(tmp_path):
         "for name in ('anthropic._base_client', 'httpx2', 'httpcore2.http11'):\n"
         "    logging.getLogger(name).debug('Request: Total 1.132,40')\n"
         "logging.getLogger('csv_report.summary').debug('own debug line')\n")
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    env.update(ANTHROPIC_API_KEY="test-key", MODEL_ID="test-model", LOG_LEVEL="DEBUG")
-    subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env, check=True)
-    log = (tmp_path / "logs" / "csv_report.log").read_text(encoding="utf-8")
+    log = run_and_read_log(tmp_path, script, "DEBUG")
     assert "own debug line" in log
     assert "1.132,40" not in log
 
@@ -146,3 +152,21 @@ def test_cut_summary_is_logged_with_the_max_tokens_constant(summary, caplog):
     summary.request_summary(totals_by_category(EXPENSES), client=client)
     assert client.messages.calls[0]["max_tokens"] == summary.MAX_TOKENS
     assert f"The summary was cut at {summary.MAX_TOKENS} tokens" in caplog.messages
+
+
+def test_log_has_model_and_tokens_but_not_key_or_totals(tmp_path):
+    # The real log file after one request answered by a test double
+    script = (
+        "from types import SimpleNamespace as NS\n"
+        "from csv_report import summary\n"
+        "from csv_report.report import totals_by_category\n"
+        "answer = NS(usage=NS(input_tokens=120, output_tokens=30), stop_reason='end_turn',\n"
+        "            content=[NS(type='text', text='Resumen')])\n"
+        "client = NS(messages=NS(create=lambda **kwargs: answer))\n"
+        f"summary.request_summary(totals_by_category({str(EXPENSES)!r}), client=client)\n")
+    log = run_and_read_log(tmp_path, script, "INFO")
+    assert [line.split(" ", 2)[2] for line in log.splitlines()] == [
+        "INFO csv_report.summary: Requesting a summary from model test-model",
+        "INFO csv_report.summary: Tokens: 120 in, 30 out"]
+    for secret in ("test-key", "1.100,00", "32,40", "1.132,40"):
+        assert secret not in log
