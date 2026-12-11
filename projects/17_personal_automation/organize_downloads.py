@@ -96,7 +96,13 @@ def main(argv=None):
         print(f"Error: source folder not found: {source}", file=sys.stderr)
         return 1
 
-    moves = plan_moves(source, rules)
+    try:
+        moves = plan_moves(source, rules)
+    except PermissionError:
+        # Without this, a scheduled task with no access to the folder (macOS
+        # privacy settings) would look like an empty folder
+        print(f"Error: cannot read source folder: {source}", file=sys.stderr)
+        return 1
     if not moves:
         print("Nothing to organize with the current rules.")
         return 0

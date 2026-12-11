@@ -124,3 +124,15 @@ def test_uppercase_extension_is_a_pdf(setup):
     assert run(setup, "--apply") == 0
     assert (archive / "Facturas/2026/2026-03-15_Factura_agua.pdf").exists()
     assert not path.exists()
+
+
+def test_unreadable_source_folder(setup, monkeypatch, capsys):
+    # Like a scheduled task without access to Downloads: an error, not
+    # "Nothing to organize". Simulated, because chmod does not stop root
+    # and does not hide a folder's contents on Windows.
+    def no_access(self):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "iterdir", no_access)
+    assert run(setup, "--apply") == 1
+    assert capsys.readouterr().err.startswith("Error: cannot read source folder:")
