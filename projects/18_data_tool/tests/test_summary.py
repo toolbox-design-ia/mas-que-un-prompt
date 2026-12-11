@@ -129,3 +129,13 @@ def test_debug_log_keeps_the_request_out(tmp_path):
     log = (tmp_path / "logs" / "csv_report.log").read_text(encoding="utf-8")
     assert "own debug line" in log
     assert "1.132,40" not in log
+
+
+def test_prompt_asks_for_a_short_spanish_summary_of_these_figures(summary):
+    prompt = summary.build_prompt(totals_by_category(EXPENSES))
+    text = " ".join(prompt.split())
+    for request in ("in Spanish, three or four sentences", "Use only these figures",
+                    "keep their number format (1.250,00)", "do not calculate new totals"):
+        assert request in text
+    assert prompt.endswith(
+        "Equipo        1.100,00\nTransporte       32,40\nTotal         1.132,40")
