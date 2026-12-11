@@ -7,7 +7,7 @@ Repositorio complementario de **«Más que un prompt»** (Henry Ramírez Reyes, 
 Descargarlo con `git clone` es práctica real del capítulo 7:
 
 ```bash
-git clone https://github.com/studio35post/mas-que-un-prompt.git
+git clone https://github.com/toolbox-design-ia/mas-que-un-prompt.git
 ```
 
 ## Qué contiene

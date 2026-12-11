@@ -7,7 +7,7 @@ Companion repository for **"Más que un prompt"** (Henry Ramírez Reyes, Toolbox
 Downloading it with `git clone` is real practice from chapter 7:
 
 ```bash
-git clone https://github.com/studio35post/mas-que-un-prompt.git
+git clone https://github.com/toolbox-design-ia/mas-que-un-prompt.git
 ```
 
 ## What is in it

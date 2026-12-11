@@ -7,7 +7,7 @@ Dépôt complémentaire de **« Más que un prompt »** (Henry Ramírez Reyes, T
 Le télécharger avec `git clone` est une pratique réelle du chapitre 7 :
 
 ```bash
-git clone https://github.com/studio35post/mas-que-un-prompt.git
+git clone https://github.com/toolbox-design-ia/mas-que-un-prompt.git
 ```
 
 ## Contenu
