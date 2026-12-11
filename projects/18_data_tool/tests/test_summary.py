@@ -139,3 +139,10 @@ def test_prompt_asks_for_a_short_spanish_summary_of_these_figures(summary):
         assert request in text
     assert prompt.endswith(
         "Equipo        1.100,00\nTransporte       32,40\nTotal         1.132,40")
+
+
+def test_cut_summary_is_logged_with_the_max_tokens_constant(summary, caplog):
+    client = FakeClient(make_message("Equipo suma", stop_reason="max_tokens"))
+    summary.request_summary(totals_by_category(EXPENSES), client=client)
+    assert client.messages.calls[0]["max_tokens"] == summary.MAX_TOKENS
+    assert f"The summary was cut at {summary.MAX_TOKENS} tokens" in caplog.messages
