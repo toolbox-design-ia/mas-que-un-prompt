@@ -1,6 +1,7 @@
 """Tests for organize_downloads.py on temporary folders, never on real files."""
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from organize_downloads import load_rules, main, plan_moves
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 MARCH_15 = datetime(2026, 3, 15, 10, 0).timestamp()
+LOG_TIME = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3}"
 
 
 @pytest.fixture
@@ -71,7 +73,15 @@ def test_apply_moves_and_logs(setup):
     # Files without a rule, or not PDF, stay where they were
     assert (source / "notas.pdf").exists()
     assert (source / "factura.txt").exists()
-    assert "moved" in log.read_text(encoding="utf-8")
+    # One log line per move, with date and time, source and target
+    lines = log.read_text(encoding="utf-8").splitlines()
+    invoice = archive / "Facturas" / "2026" / "2026-03-15_Factura_luz.pdf"
+    manual = archive / "Manuales" / "manual_camara.pdf"
+    expected = [f"moved {source / 'Factura_luz.pdf'} -> {invoice}",
+                f"moved {source / 'manual_camara.pdf'} -> {manual}"]
+    assert len(lines) == len(expected)
+    for line, message in zip(lines, expected):
+        assert re.fullmatch(LOG_TIME + " INFO " + re.escape(message), line)
 
 
 def test_existing_target_is_never_overwritten(setup, capsys):
